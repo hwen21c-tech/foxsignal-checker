@@ -2937,8 +2937,16 @@
     var manEl = document.querySelector('link[rel="manifest"]');
     var ownSw = !!(manEl && /(^|\/)manifest\.json$/.test(manEl.getAttribute('href') || ''));
     if (ownSw && 'serviceWorker' in navigator && location.protocol === 'https:'){
+      /* 네트워크 직통 갱신: sw.js 를 HTTP 캐시에서 읽지 않고(updateViaCache: 'none'),
+         열 때마다 새 버전이 있는지 확인한다(reg.update). 새 SW 가 잡히면 켜져 있는 창도 곧바로 넘어간다. */
       window.addEventListener('load', function(){
-        navigator.serviceWorker.register('./sw.js').catch(function(){});
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
+          try { reg.update(); } catch(e){}
+          setInterval(function(){ try { reg.update(); } catch(e){} }, 30 * 60 * 1000);
+          document.addEventListener('visibilitychange', function(){
+            if (document.visibilityState === 'visible') { try { reg.update(); } catch(e){} }
+          });
+        }).catch(function(){});
       });
     }
   } catch(e){}
